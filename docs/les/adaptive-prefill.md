@@ -11,21 +11,21 @@ Edit the model configuration in `~/.config/moeshift/config.json`:
 | Setting | Default | Effect |
 |---|---:|---|
 | `args.prefill-max-tokens` | `3072` | Maximum logical batch and physical microbatch size. Smaller batches reduce peak working memory. |
-| `args.moe-prefill-bank` | `512` / `256` | Shared expert slots used during prefill. A larger bank can reduce SSD reads, using more memory. |
+| `args.moe-prefill-bank` | `256` / `512` / `128` | Shared prefill slots for Qwen4 / Flash Next / Inkling. A larger bank can reduce SSD reads, using more memory. |
 | `args.moe-decode-bank` | `0` | Shared expert slots retained during decode; must be smaller than the prefill bank. Decode windows have a separate allocation. |
 | `env.LLAMA_MOE_PREFILL_PIPELINE` | `1` | Overlap prefill expert reads with computation. |
 
 The three `args` entries also accept CLI overrides with the corresponding
 `--` names. Runtime tuning is read from JSON, not inherited shell exports.
-The SSD presets use window 12 and prefetch depth 3, with 24 protected slots
-for Qwen and 6 for Inkling. See [protected decode cache](protected-decode-cache.md).
+The presets use window 12 and prefetch depth 3. See
+[protected decode cache](protected-decode-cache.md) for per-model slot counts.
 
 ## Execution and phase transitions
 
 The server fills each batch with available prompt tokens up to the configured
 limit. When checkpoints are enabled, Inkling adds checkpoint boundaries to
-requests that use prompt caching. The shared prefill bank covers 512 experts
-for Flash Next, 256 for Qwen3.6, and 128 for Inkling 2 Mini.
+requests that use prompt caching. The shared prefill bank covers 256 experts
+for Qwen4, 512 for Flash Next, and 128 for Inkling 2 Mini.
 
 Inkling groups adjacent experts from the packed file into a single vectored
 read, writing each one straight into its slot. With the prefill pipeline

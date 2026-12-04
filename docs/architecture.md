@@ -14,15 +14,15 @@ and verification status. The table below describes the architectures optimized
 for SSD streaming. Other GGUF models use the standard inference path in the same
 localhost server.
 
-| GGUF architecture | Tested model | Model-specific graph |
+| GGUF architecture | Models | Model-specific graph |
 |---|---|---|
-| `qwen4exp` | Qwen 3.8 Flash Next | Hybrid attention, hyper-connections, sparse-attention indexer and optional PLE |
-| `qwen35moe` | Qwen3.6-35B-A3B | Hybrid attention with standard residual connections and RMS normalization |
+| `qwen4exp` | Qwen4-35B-A3B, Qwen 3.8 Flash Next | Hybrid attention, hyper-connections, sparse-attention indexer and optional PLE |
+| `qwen35moe` | Legacy Qwen profiles | Hybrid attention with standard residual connections and RMS normalization |
 | `inkling2_loop` | Inkling 2 Mini | Block attention residuals, relative-position attention, short convolutions and a three-pass loop |
 
 The three architectures share expert loading, mixed-quantization prefill banks, adaptive phase
 changes, protected decode caching and Metal resident/missing execution.
-Appended Qwen3.6 MTP blocks are excluded from main-model expert scheduling.
+Qwen4 skips its appended prediction block by default.
 Inkling uses 48 successive layer visits over 24 physical blocks. The repeated
 visits share source weights and decode windows. Each visit keeps its own KV
 cache and convolution state.
@@ -31,7 +31,7 @@ NVFP4 kernels adapt the upstream implementation for the bundled ggml backend.
 [Inkling 2 model](https://github.com/ggml-org/llama.cpp/pull/32217) ·
 [Looped layers](https://github.com/ggml-org/llama.cpp/pull/32694) ·
 [NVFP4 on Metal](https://github.com/ggml-org/llama.cpp/pull/20060)
-Tested quantizations and measurements are listed in the [README](../README.md#tested-models-and-benchmarks);
+Tested quantizations and measurements are listed in the [README](../README.md#tests-and-benchmarks);
 other models using these architecture names have not been validated.
 
 ## 1. Foundations and design boundaries
@@ -202,15 +202,12 @@ missing-expert read is hidden.
 Prefill processes prompt microbatches using a shared expert bank. Decode uses
 smaller expert windows to limit the memory required for token generation.
 
-The model configurations use 512 prefill slots for Flash Next or 256 for Qwen3.6, a zero-slot retained shared
-decode bank, and a separate per-layer decode allocation of **39 slots**:
-12 decode slots plus 3 prefetch slots form the 15-slot recent group, with
-24 additional protected slots. A slot holds the packed tensors for one expert;
-byte sizes can vary by layer and quantization.
+Qwen4 uses 256 prefill slots, Flash Next uses 512 and Inkling uses 128.
+Decode retains zero shared slots. Each layer or loop visit budgets 15 recent
+slots and 6 protected slots for Qwen4 and Inkling, or 24 for Flash Next.
 
-The Inkling 2 Mini preset uses 128 prefill slots and retains zero shared
-slots during decode. Its repeated visits combine their 21-slot budgets into
-one 63-slot window per looped block. Later visits use resident experts directly. See the
+Inkling combines the 21-slot budgets of repeated visits into one 63-slot
+window per looped block. Later visits use resident experts directly. See the
 [protected decode cache](les/protected-decode-cache.md#slot-ownership).
 
 ### Demand-LRFU policy

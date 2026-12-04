@@ -10,7 +10,7 @@ Configure it inside the model configuration's `env` object in
   "LLAMA_MOE_DECODE_WINDOW": 12,
   "LLAMA_MOE_LOOKAHEAD_PREFETCH": 1,
   "LLAMA_MOE_LOOKAHEAD_PREFETCH_DEPTH": 3,
-  "LLAMA_MOE_PROTECTED_SLOTS": 24
+  "LLAMA_MOE_PROTECTED_SLOTS": 6
 }
 ```
 
@@ -22,8 +22,8 @@ protected tier. The CLI override is `--moe-protected-slots N`.
 ## Slot ownership
 
 Each enabled layer or loop visit budgets **15 recent slots** (12 decode + 3
-prefetch). The Qwen presets add **24 protected slots** and the Inkling preset
-adds **6 protected slots**. Recent and protected are logical groups. Promotion
+prefetch). Qwen4 and Inkling add **6 protected slots**. Flash Next
+adds **24 protected slots**. Recent and protected are logical groups. Promotion
 and demotion change metadata without moving expert weights or tensor addresses.
 
 - A recent hit updates recency.
@@ -70,12 +70,12 @@ weights or precision. The half-life is not a measured optimum for every workload
 
 The protected-slot limit is `min(prefill bank, expert count, 1024) - 15`.
 With the example prefill banks, valid values are 0–497 for Flash Next,
-0–241 for Qwen3.6 and 0–113 for Inkling 2 Mini. Invalid capacities are rejected.
+0–241 for Qwen4 and 0–113 for Inkling 2 Mini. Invalid capacities are rejected.
 
 | Tested quantization | Expert layers | Extra memory per protected slot across layers |
 |---|---:|---:|
+| Qwen4-35B-A3B UD-Q4_K_M | 40 | 78.7087 MB |
 | Flash Next GSQ-RCO IQ3_XXS | 48 | 83.8144 MB |
-| Qwen3.6 UD Q6_K XL | 40 | 113.8852 MB |
 | Inkling 2 Mini UD-Q4_K_XL | 48 visits over 24 blocks | 230.9161 MB |
 
 These are expert tensor bytes (decimal). On Inkling, the shared window cap limits
